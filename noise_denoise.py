@@ -3,23 +3,22 @@ import numpy as np
 import torch 
 
 def gaussian_noise(img, mean, sd, gamma=1.0):
-    gauss = np.zeros(img.shape[:2], dtype=np.float32)
-    cv2.randn(gauss, mean, sd)
+    gauss = np.random.normal(mean, sd, img.shape).astype(np.float32)
     gauss = gauss * gamma
     noisy_img = cv2.add(img.astype(np.float32), gauss)
-    return noisy_img
+    return np.clip(noisy_img, 0, 255).astype(np.uint8)
 
-def noise(img):
-    return gaussian_noise(img, mean=0, sd=25, gamma=1.0)
-
-
-images = ['images/000000391876.jpg', 'images/000000391895.jpg', 'images/000000391896.jpg']
-
-for image_path in images:
+def noise(image_path, noising_times, output_dir='noise_images'):
     image = cv2.imread(image_path)
-    for i in range(5):
-        noised_image = noise(image)
-        cv2.imwrite(f'noised_{i}_{image_path.split("/")[-1]}', noised_image.astype(np.uint8))
+    noised_images_paths = []
+    for i in range(noising_times):
+        noised_image = gaussian_noise(image, mean=0, sd=100, gamma=1.0)
+        noised_image_path = f'{output_dir}/noised_{i:02d}_{image_path.split("/")[-1]}'
+        cv2.imwrite(noised_image_path, noised_image.astype(np.uint8))
+        noised_images_paths.append(noised_image_path)
+        image = noised_image
+    return noised_images_paths
+
 
 class DenoiseModel(torch.nn.Module):
     def __init__(self, layers_num = 5):
@@ -58,7 +57,7 @@ class DenoiseModel(torch.nn.Module):
                 total_loss += loss.item()
 
             avg_train_loss = total_loss / len(train_loader)
-            
+
             if val_loader is not None:
                 self.eval()
                 val_loss = 0.0
