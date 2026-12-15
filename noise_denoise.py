@@ -25,7 +25,7 @@ class DenoiseModel(torch.nn.Module):
         super().__init__()
         layers = [torch.nn.Conv2d(3, 64, kernel_size = 3, padding = 1), torch.nn.ReLU()]
         for _ in range(layers_num):
-            layers.append(torch.nn.Conv2d(64, 64, kernel_size = 5, padding = 2))
+            layers.append(torch.nn.Conv2d(64, 64, kernel_size = 3, padding = 1))
             layers.append(torch.nn.BatchNorm2d(64))
             layers.append(torch.nn.ReLU(inplace= True))
         layers.append(torch.nn.Conv2d(64, 3, kernel_size = 3, padding = 1))
@@ -36,7 +36,7 @@ class DenoiseModel(torch.nn.Module):
         denoised_image = x - noise_estimated
         return denoised_image, noise_estimated
 
-    def train_model(self, train_loader, epochs, device, val_loader=None):
+    def train_model(self, train_loader, epochs, device=None, val_loader=None):
         device = device or ('cuda' if torch.cuda.is_available() else 'cpu')
         self.to(device)
 
@@ -46,7 +46,7 @@ class DenoiseModel(torch.nn.Module):
         for epoch in range(epochs):
             self.train()
             total_loss = 0.0
-            for batch_idx, (noisy_imgs, clean_imgs) in enumerate(train_loader):
+            for batch_idx, (clean_imgs, noisy_imgs) in enumerate(train_loader):
                 noisy_imgs, clean_imgs = noisy_imgs.to(device), clean_imgs.to(device)
                 denoised_images, _ = self(noisy_imgs)
                 loss = criteria(denoised_images, clean_imgs)
@@ -62,7 +62,7 @@ class DenoiseModel(torch.nn.Module):
                 self.eval()
                 val_loss = 0.0
                 with torch.no_grad():
-                    for noisy_imgs, clean_imgs in val_loader:
+                    for clean_imgs, noisy_imgs in val_loader:
                         noisy_imgs, clean_imgs = noisy_imgs.to(device), clean_imgs.to(device)
                         denoised_images, _ = self(noisy_imgs)
                         val_loss += criteria(denoised_images, clean_imgs).item()
